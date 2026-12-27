@@ -69,10 +69,13 @@
     <section id="previewView" class="preview-view hidden">
       <div class="preview-topbar">
         <button id="editBtn" type="button" class="ghost-btn">← Edit Card</button>
-        <button id="musicToggleBtn" type="button" class="music-btn" aria-pressed="false">
-          <span id="musicIcon">🔇</span>
-          <span id="musicLabel">Play Music</span>
-        </button>
+        <div class="music-controls">
+          <span id="audioSourceBadge" class="audio-badge" title="Active audio source">Auto</span>
+          <button id="musicToggleBtn" type="button" class="music-btn" aria-pressed="false">
+            <span id="musicIcon">🔇</span>
+            <span id="musicLabel">Play Music</span>
+          </button>
+        </div>
       </div>
 
       <div class="card-stage">
