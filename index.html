@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Malaysian Festival 9:16 Greeting Card Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <!-- FORM VIEW -->
+    <section id="builderView" class="panel">
+      <header class="hero-header">
+        <span class="eyebrow">Malaysia Edition • 9:16 Mobile Card</span>
+        <h1>Festival Greeting Card</h1>
+        <p>Pick a Malaysian celebration, write your wishes, add festive music, and download or share a 9:16 card.</p>
+      </header>
+
+      <div class="field-group">
+        <label class="field-label">1. Choose Festival</label>
+        <div id="festivalGrid" class="festival-grid" role="radiogroup" aria-label="Festival selection"></div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label for="toInput" class="field-label">To (Recipient)</label>
+          <input id="toInput" type="text" maxlength="40" placeholder="e.g. Aina & Family" />
+        </div>
+        <div class="field-group">
+          <label for="fromInput" class="field-label">From (Sender)</label>
+          <input id="fromInput" type="text" maxlength="40" placeholder="e.g. Your Friend" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="label-row">
+          <label for="wishInput" class="field-label">Wish Message</label>
+          <button id="autoWishBtn" type="button" class="text-btn">Auto-fill festive wish</button>
+        </div>
+        <textarea
+          id="wishInput"
+          rows="4"
+          maxlength="240"
+          placeholder="Write your warm festival greeting here..."
+        ></textarea>
+      </div>
+
+      <div class="field-group">
+        <label for="photoInput" class="field-label">Optional Photo (appears inside the card)</label>
+        <div class="photo-upload-row">
+          <input id="photoInput" type="file" accept="image/*" />
+          <button id="clearPhotoBtn" type="button" class="text-btn hidden">Remove photo</button>
+        </div>
+      </div>
+
+      <button id="generateBtn" type="button" class="primary-btn">
+        Generate 9:16 Festival Card ✨
+      </button>
+    </section>
+
+    <!-- 9:16 CARD PREVIEW VIEW -->
+    <section id="previewView" class="preview-view hidden">
+      <div class="preview-topbar">
+        <button id="editBtn" type="button" class="ghost-btn">← Edit Card</button>
+        <button id="musicToggleBtn" type="button" class="music-btn" aria-pressed="false">
+          <span id="musicIcon">🔇</span>
+          <span id="musicLabel">Play Music</span>
+        </button>
+      </div>
+
+      <div class="card-stage">
+        <article id="festivalCard" class="festival-card" data-festival="raya">
+          <div id="particleLayer" class="particle-layer" aria-hidden="true"></div>
+          <div class="card-border-frame" aria-hidden="true"></div>
+
+          <div class="card-content">
+            <div class="card-top">
+              <div id="cardIcon" class="card-icon" aria-hidden="true">🌙</div>
+              <p id="cardSubtitle" class="card-subtitle">Selamat Hari Raya</p>
+              <h2 id="cardTitle" class="card-title">Hari Raya Aidilfitri</h2>
+            </div>
+
+            <div id="cardPhotoWrap" class="card-photo-wrap hidden">
+              <img id="cardPhoto" alt="Greeting card photo" />
+            </div>
+
+            <div class="card-message-box">
+              <p class="card-to-line">To: <span id="cardTo">Dear Friend</span></p>
+              <p id="cardWish" class="card-wish"></p>
+              <p class="card-from-line">— <span id="cardFrom">Warm Wishes</span></p>
+            </div>
+
+            <footer class="card-footer">
+              <span id="cardTagline" class="card-tagline">Maaf Zahir & Batin</span>
+            </footer>
+          </div>
+        </article>
+      </div>
+
+      <div class="action-bar">
+        <button id="downloadBtn" type="button" class="primary-btn">Download PNG</button>
+        <button id="nativeShareBtn" type="button" class="secondary-btn">Share</button>
+        <button id="whatsappBtn" type="button" class="whatsapp-btn">WhatsApp</button>
+        <button id="copyLinkBtn" type="button" class="secondary-btn">Copy Link</button>
+      </div>
+      <p id="statusToast" class="status-toast" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
