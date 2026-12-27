@@ -6,6 +6,7 @@ const FESTIVALS = {
     icon: '🌙',
     subtitle: 'Selamat Hari Raya',
     tagline: 'Maaf Zahir & Batin',
+    audioSrc: 'audio/raya.mp3',
     defaultWish:
       'May this joyous Aidilfitri fill your home with peace, forgiveness, laughter, and endless blessings.',
     particles: ['🌙', '✨', '⭐', '🕌'],
@@ -18,6 +19,7 @@ const FESTIVALS = {
     icon: '🏮',
     subtitle: 'Gong Xi Fa Cai',
     tagline: 'Wishing You Prosperity & Joy',
+    audioSrc: 'audio/cny.mp3',
     defaultWish:
       'Wishing you and your family abundant health, happiness, harmony, and great prosperity in the new year!',
     particles: ['🏮', '✨', '🌸', '🧧'],
@@ -30,6 +32,7 @@ const FESTIVALS = {
     icon: '🪔',
     subtitle: 'Happy Deepavali',
     tagline: 'Festival of Lights',
+    audioSrc: 'audio/deepavali.mp3',
     defaultWish:
       'May the warm glow of every diya brighten your life with peace, prosperity, and sweet moments with loved ones.',
     particles: ['🪔', '✨', '🌟', '🌺'],
@@ -42,6 +45,7 @@ const FESTIVALS = {
     icon: '🎄',
     subtitle: 'Merry Christmas',
     tagline: 'Peace, Love & Joy',
+    audioSrc: 'audio/christmas.mp3',
     defaultWish:
       'Sending you warm wishes for a magical Christmas filled with love, laughter, and wonderful memories.',
     particles: ['❄️', '✨', '⭐', '🎁'],
@@ -54,6 +58,7 @@ const FESTIVALS = {
     icon: '🌾',
     subtitle: 'Gayu Guru Gerai Nyamai',
     tagline: 'Kotobian Tadau Tagazo Do Kaamatan',
+    audioSrc: 'audio/gawai.mp3',
     defaultWish:
       'Celebrating a bountiful harvest! May the year ahead bring good health, unity, and abundant blessings.',
     particles: ['🌾', '✨', '🌟', '🎶'],
@@ -66,6 +71,7 @@ const FESTIVALS = {
     icon: '🇲🇾',
     subtitle: 'Selamat Hari Merdeka',
     tagline: 'Unity in Diversity',
+    audioSrc: 'audio/merdeka.mp3',
     defaultWish:
       'Celebrating the spirit of unity, peace, and pride that brings all Malaysians together. Happy celebration!',
     particles: ['🎆', '✨', '⭐', '🎇'],
@@ -77,6 +83,8 @@ let selectedFestival = 'raya';
 let uploadedPhotoDataUrl = '';
 let audioCtx = null;
 let musicTimer = null;
+let mp3Player = null;
+let activeAudioMode = 'none'; // 'mp3' | 'synth' | 'none'
 let isMusicPlaying = false;
 let noteIndex = 0;
 
@@ -93,6 +101,7 @@ const autoWishBtn = document.getElementById('autoWishBtn');
 const generateBtn = document.getElementById('generateBtn');
 
 const editBtn = document.getElementById('editBtn');
+const audioSourceBadge = document.getElementById('audioSourceBadge');
 const musicToggleBtn = document.getElementById('musicToggleBtn');
 const musicIcon = document.getElementById('musicIcon');
 const musicLabel = document.getElementById('musicLabel');
@@ -120,7 +129,22 @@ function showToast(msg) {
   clearTimeout(showToast._timer);
   showToast._timer = setTimeout(() => {
     statusToast.textContent = '';
-  }, 3000);
+  }, 3200);
+}
+
+function setAudioBadge(mode) {
+  activeAudioMode = mode;
+  if (!audioSourceBadge) return;
+  if (mode === 'mp3') {
+    audioSourceBadge.textContent = 'MP3';
+    audioSourceBadge.title = 'Playing festival MP3 from audio/';
+  } else if (mode === 'synth') {
+    audioSourceBadge.textContent = 'Synth';
+    audioSourceBadge.title = 'Fallback Web Audio melody (MP3 not found)';
+  } else {
+    audioSourceBadge.textContent = 'Auto';
+    audioSourceBadge.title = 'Tries audio/<festival>.mp3 first, then Web Audio';
+  }
 }
 
 function renderFestivalSelector() {
@@ -188,7 +212,7 @@ function buildShareUrl() {
   return `${window.location.origin}${window.location.pathname}?${params.toString()}`;
 }
 
-/* Browser-safe Web Audio Ambient Melody */
+/* Browser-safe Web Audio Ambient Melody (Fallback) */
 function playSoftNote(freq) {
   if (!audioCtx) return;
   const now = audioCtx.currentTime;
@@ -205,8 +229,7 @@ function playSoftNote(freq) {
   osc.stop(now + 0.95);
 }
 
-function startMusic() {
-  const fest = FESTIVALS[selectedFestival] || FESTIVALS.raya;
+function startSynthFallback(fest) {
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AudioContextClass();
@@ -214,9 +237,13 @@ function startMusic() {
   if (audioCtx.state === 'suspended') {
     audioCtx.resume();
   }
-  stopMusic();
+  if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
   isMusicPlaying = true;
   noteIndex = 0;
+  setAudioBadge('synth');
   playSoftNote(fest.melody[noteIndex % fest.melody.length]);
   musicTimer = setInterval(() => {
     noteIndex += 1;
@@ -227,12 +254,85 @@ function startMusic() {
   musicToggleBtn.setAttribute('aria-pressed', 'true');
 }
 
+function probeAudioFile(src) {
+  return new Promise((resolve) => {
+    const probe = new Audio();
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      probe.removeAttribute('src');
+      probe.load();
+      resolve(ok);
+    };
+    const timeout = setTimeout(() => finish(false), 2500);
+    probe.preload = 'metadata';
+    probe.addEventListener('canplaythrough', () => {
+      clearTimeout(timeout);
+      finish(true);
+    }, { once: true });
+    probe.addEventListener('loadedmetadata', () => {
+      clearTimeout(timeout);
+      finish(true);
+    }, { once: true });
+    probe.addEventListener('error', () => {
+      clearTimeout(timeout);
+      finish(false);
+    }, { once: true });
+    probe.src = src;
+  });
+}
+
+async function startMusic() {
+  const fest = FESTIVALS[selectedFestival] || FESTIVALS.raya;
+  stopMusic();
+
+  if (fest.audioSrc) {
+    const hasMp3 = await probeAudioFile(fest.audioSrc);
+    if (hasMp3) {
+      const player = new Audio(fest.audioSrc);
+      player.loop = true;
+      player.volume = 0.75;
+      mp3Player = player;
+      player.addEventListener('error', () => {
+        if (isMusicPlaying && activeAudioMode === 'mp3') {
+          startSynthFallback(fest);
+          showToast('MP3 playback interrupted—switched to Web Audio melody.');
+        }
+      });
+
+      try {
+        await player.play();
+        isMusicPlaying = true;
+        setAudioBadge('mp3');
+        musicIcon.textContent = '🔊';
+        musicLabel.textContent = 'Mute Music';
+        musicToggleBtn.setAttribute('aria-pressed', 'true');
+        return;
+      } catch (_) {
+        mp3Player = null;
+      }
+    }
+  }
+
+  startSynthFallback(fest);
+  showToast(`No ${fest.audioSrc} found—playing Web Audio melody.`);
+}
+
 function stopMusic() {
   if (musicTimer) {
     clearInterval(musicTimer);
     musicTimer = null;
   }
+  if (mp3Player) {
+    mp3Player.pause();
+    mp3Player.currentTime = 0;
+    mp3Player.removeAttribute('src');
+    mp3Player.load();
+    mp3Player = null;
+  }
   isMusicPlaying = false;
+  setAudioBadge('none');
   musicIcon.textContent = '🔇';
   musicLabel.textContent = 'Play Music';
   musicToggleBtn.setAttribute('aria-pressed', 'false');
@@ -352,7 +452,7 @@ function initFromUrl() {
     fromInput.value = params.get('from') || '';
     wishInput.value = params.get('msg') || FESTIVALS[f].defaultWish;
     renderFestivalSelector();
-    openPreview(false); // recipient taps Play Music due to browser autoplay rules
+    openPreview(false);
   } else {
     wishInput.value = FESTIVALS[selectedFestival].defaultWish;
     renderFestivalSelector();
