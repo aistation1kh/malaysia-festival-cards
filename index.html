@@ -26,6 +26,14 @@
       <div class="field-group">
         <label class="field-label">1. Choose Festival</label>
         <div id="festivalGrid" class="festival-grid" role="radiogroup" aria-label="Festival selection"></div>
+
+        <!-- Audio Check & Preview Row -->
+        <div class="audio-check-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);flex-wrap:wrap;">
+          <span id="builderAudioStatus" style="font-size:0.82rem;color:#cbd5e1;">Checking audio file…</span>
+          <button id="testAudioBtn" type="button" class="secondary-btn" style="padding:7px 12px;font-size:0.8rem;">
+            ▶ Test Audio
+          </button>
+        </div>
       </div>
 
       <div class="field-row">
@@ -69,8 +77,8 @@
     <section id="previewView" class="preview-view hidden">
       <div class="preview-topbar">
         <button id="editBtn" type="button" class="ghost-btn">← Edit Card</button>
-        <div class="music-controls">
-          <span id="audioSourceBadge" class="audio-badge" title="Active audio source">Auto</span>
+        <div class="music-controls" style="display:inline-flex;align-items:center;gap:8px;">
+          <span id="audioSourceBadge" class="audio-badge" title="Active audio source" style="font-size:0.72rem;font-weight:700;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.14);color:#fde68a;border:1px solid rgba(255,255,255,0.14);">Auto</span>
           <button id="musicToggleBtn" type="button" class="music-btn" aria-pressed="false">
             <span id="musicIcon">🔇</span>
             <span id="musicLabel">Play Music</span>
