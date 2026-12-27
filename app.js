@@ -86,12 +86,15 @@ let musicTimer = null;
 let mp3Player = null;
 let activeAudioMode = 'none'; // 'mp3' | 'synth' | 'none'
 let isMusicPlaying = false;
+let isTestPlaying = false;
 let noteIndex = 0;
 
 // Elements
 const builderView = document.getElementById('builderView');
 const previewView = document.getElementById('previewView');
 const festivalGrid = document.getElementById('festivalGrid');
+const builderAudioStatus = document.getElementById('builderAudioStatus');
+const testAudioBtn = document.getElementById('testAudioBtn');
 const toInput = document.getElementById('toInput');
 const fromInput = document.getElementById('fromInput');
 const wishInput = document.getElementById('wishInput');
@@ -147,6 +150,56 @@ function setAudioBadge(mode) {
   }
 }
 
+function updateTestButtonLabel() {
+  if (!testAudioBtn) return;
+  testAudioBtn.textContent = isTestPlaying ? '⏹ Stop Test' : '▶ Test Audio';
+}
+
+function probeAudioFile(src) {
+  return new Promise((resolve) => {
+    const probe = new Audio();
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      probe.removeAttribute('src');
+      probe.load();
+      resolve(ok);
+    };
+    const timeout = setTimeout(() => finish(false), 2500);
+    probe.preload = 'metadata';
+    probe.addEventListener('canplaythrough', () => {
+      clearTimeout(timeout);
+      finish(true);
+    }, { once: true });
+    probe.addEventListener('loadedmetadata', () => {
+      clearTimeout(timeout);
+      finish(true);
+    }, { once: true });
+    probe.addEventListener('error', () => {
+      clearTimeout(timeout);
+      finish(false);
+    }, { once: true });
+    probe.src = src;
+  });
+}
+
+async function checkBuilderAudioStatus() {
+  const fest = FESTIVALS[selectedFestival] || FESTIVALS.raya;
+  if (!builderAudioStatus) return;
+  builderAudioStatus.textContent = `Checking ${fest.audioSrc}…`;
+  builderAudioStatus.style.color = '#cbd5e1';
+
+  const hasMp3 = await probeAudioFile(fest.audioSrc);
+  if (hasMp3) {
+    builderAudioStatus.textContent = `✅ Found ${fest.audioSrc} (ready to play)`;
+    builderAudioStatus.style.color = '#86efac';
+  } else {
+    builderAudioStatus.textContent = `⚠️ ${fest.audioSrc} not found — will use Web Audio fallback`;
+    builderAudioStatus.style.color = '#fde68a';
+  }
+}
+
 function renderFestivalSelector() {
   festivalGrid.innerHTML = '';
   Object.values(FESTIVALS).forEach((fest) => {
@@ -155,8 +208,10 @@ function renderFestivalSelector() {
     btn.className = `festival-pill${fest.id === selectedFestival ? ' active' : ''}`;
     btn.innerHTML = `<span class="pill-emoji">${fest.icon}</span><span>${fest.shortName}</span>`;
     btn.addEventListener('click', () => {
+      stopMusic();
       selectedFestival = fest.id;
       renderFestivalSelector();
+      checkBuilderAudioStatus();
       if (!wishInput.value.trim()) {
         wishInput.value = fest.defaultWish;
       }
@@ -254,36 +309,7 @@ function startSynthFallback(fest) {
   musicToggleBtn.setAttribute('aria-pressed', 'true');
 }
 
-function probeAudioFile(src) {
-  return new Promise((resolve) => {
-    const probe = new Audio();
-    let settled = false;
-    const finish = (ok) => {
-      if (settled) return;
-      settled = true;
-      probe.removeAttribute('src');
-      probe.load();
-      resolve(ok);
-    };
-    const timeout = setTimeout(() => finish(false), 2500);
-    probe.preload = 'metadata';
-    probe.addEventListener('canplaythrough', () => {
-      clearTimeout(timeout);
-      finish(true);
-    }, { once: true });
-    probe.addEventListener('loadedmetadata', () => {
-      clearTimeout(timeout);
-      finish(true);
-    }, { once: true });
-    probe.addEventListener('error', () => {
-      clearTimeout(timeout);
-      finish(false);
-    }, { once: true });
-    probe.src = src;
-  });
-}
-
-async function startMusic() {
+async function startMusic(fromBuilderTest = false) {
   const fest = FESTIVALS[selectedFestival] || FESTIVALS.raya;
   stopMusic();
 
@@ -297,17 +323,25 @@ async function startMusic() {
       player.addEventListener('error', () => {
         if (isMusicPlaying && activeAudioMode === 'mp3') {
           startSynthFallback(fest);
-          showToast('MP3 playback interrupted—switched to Web Audio melody.');
+          if (!fromBuilderTest) {
+            showToast('MP3 playback interrupted—switched to Web Audio melody.');
+          }
         }
       });
 
       try {
         await player.play();
         isMusicPlaying = true;
+        isTestPlaying = fromBuilderTest;
         setAudioBadge('mp3');
         musicIcon.textContent = '🔊';
         musicLabel.textContent = 'Mute Music';
         musicToggleBtn.setAttribute('aria-pressed', 'true');
+        updateTestButtonLabel();
+        if (fromBuilderTest && builderAudioStatus) {
+          builderAudioStatus.textContent = `🔊 Playing ${fest.audioSrc}`;
+          builderAudioStatus.style.color = '#86efac';
+        }
         return;
       } catch (_) {
         mp3Player = null;
@@ -316,7 +350,14 @@ async function startMusic() {
   }
 
   startSynthFallback(fest);
-  showToast(`No ${fest.audioSrc} found—playing Web Audio melody.`);
+  isTestPlaying = fromBuilderTest;
+  updateTestButtonLabel();
+  if (fromBuilderTest && builderAudioStatus) {
+    builderAudioStatus.textContent = `🔊 Playing Web Audio fallback (${fest.audioSrc} missing)`;
+    builderAudioStatus.style.color = '#fde68a';
+  } else {
+    showToast(`No ${fest.audioSrc} found—playing Web Audio melody.`);
+  }
 }
 
 function stopMusic() {
@@ -332,10 +373,12 @@ function stopMusic() {
     mp3Player = null;
   }
   isMusicPlaying = false;
+  isTestPlaying = false;
   setAudioBadge('none');
   musicIcon.textContent = '🔇';
   musicLabel.textContent = 'Play Music';
   musicToggleBtn.setAttribute('aria-pressed', 'false');
+  updateTestButtonLabel();
 }
 
 function openPreview(autoPlayMusic = false) {
@@ -343,11 +386,22 @@ function openPreview(autoPlayMusic = false) {
   builderView.classList.add('hidden');
   previewView.classList.remove('hidden');
   if (autoPlayMusic) {
-    startMusic();
+    startMusic(false);
   }
 }
 
 /* Event Listeners */
+if (testAudioBtn) {
+  testAudioBtn.addEventListener('click', () => {
+    if (isTestPlaying) {
+      stopMusic();
+      checkBuilderAudioStatus();
+    } else {
+      startMusic(true);
+    }
+  });
+}
+
 autoWishBtn.addEventListener('click', () => {
   wishInput.value = FESTIVALS[selectedFestival].defaultWish;
 });
@@ -377,13 +431,14 @@ editBtn.addEventListener('click', () => {
   stopMusic();
   previewView.classList.add('hidden');
   builderView.classList.remove('hidden');
+  checkBuilderAudioStatus();
 });
 
 musicToggleBtn.addEventListener('click', () => {
   if (isMusicPlaying) {
     stopMusic();
   } else {
-    startMusic();
+    startMusic(false);
   }
 });
 
@@ -456,6 +511,7 @@ function initFromUrl() {
   } else {
     wishInput.value = FESTIVALS[selectedFestival].defaultWish;
     renderFestivalSelector();
+    checkBuilderAudioStatus();
   }
 }
 
